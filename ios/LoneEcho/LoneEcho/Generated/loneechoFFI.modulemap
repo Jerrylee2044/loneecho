@@ -1,0 +1,4 @@
+module loneechoFFI {
+    header "loneechoFFI.h"
+    export *
+}

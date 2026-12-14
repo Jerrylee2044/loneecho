@@ -12,3 +12,6 @@
 
 # 本地测量/截图临时目录
 .tmp/
+
+# iOS Rust FFI 构建产物
+ios/loneecho-ffi/target/

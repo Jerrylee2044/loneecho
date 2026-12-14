@@ -1,0 +1,57 @@
+name: LoneEcho
+options:
+  bundleIdPrefix: com.loneecho
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    # 由 build-ios.sh 产出的静态库位置；模拟器构建时用 xcodebuild 覆盖 CARGO_TARGET。
+    CARGO_TARGET: aarch64-apple-ios
+    CARGO_CONFIG: debug
+    LIBRARY_SEARCH_PATHS:
+      - "$(inherited)"
+      - "$(PROJECT_DIR)/../loneecho-ffi/target/$(CARGO_TARGET)/$(CARGO_CONFIG)"
+    SWIFT_INCLUDE_PATHS:
+      - "$(inherited)"
+      - "$(PROJECT_DIR)/LoneEcho/Generated"
+    OTHER_LDFLAGS:
+      - "$(inherited)"
+      - "-lloneecho_ffi"
+  configs:
+    Release:
+      CARGO_CONFIG: release
+
+targets:
+  LoneEcho:
+    type: application
+    platform: iOS
+    sources:
+      - path: LoneEcho
+        excludes:
+          - "Info.plist"
+          - "LoneEcho.entitlements"
+          - "Generated"
+      - path: LoneEcho/Generated
+        includes:
+          - "*.swift"
+        optional: true
+    settings:
+      base:
+        PRODUCT_NAME: LoneEcho
+        PRODUCT_BUNDLE_IDENTIFIER: com.loneecho.app
+        INFOPLIST_FILE: LoneEcho/Info.plist
+        CODE_SIGN_ENTITLEMENTS: LoneEcho/LoneEcho.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+    scheme:
+      testTargets: []
+      gatherCoverageData: false
+    dependencies:
+      - sdk: AVFoundation.framework
+      - sdk: CarPlay.framework
+      - sdk: MediaPlayer.framework

@@ -1,0 +1,138 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build iOS (device + simulator)
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ios/loneecho-ffi/target
+          key: ${{ runner.os }}-cargo-ios-${{ hashFiles('ios/loneecho-ffi/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-ios-
+
+      - name: Build Rust FFI (device, release)
+        run: ./ios/build-ios.sh release
+
+      - name: Build Rust FFI (simulator, debug)
+        run: ./ios/build-ios.sh simulator
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios/LoneEcho
+        run: xcodegen generate
+
+      - name: Build device .app (unsigned)
+        working-directory: ios/LoneEcho
+        run: |
+          xcodebuild \
+            -project LoneEcho.xcodeproj \
+            -scheme LoneEcho \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Build simulator .app
+        working-directory: ios/LoneEcho
+        run: |
+          xcodebuild \
+            -project LoneEcho.xcodeproj \
+            -scheme LoneEcho \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CARGO_TARGET=aarch64-apple-ios-sim \
+            build
+
+      - name: Smoke run on simulator
+        working-directory: ios/LoneEcho
+        run: |
+          set -euo pipefail
+
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          for runtime in sorted(data, reverse=True):
+              for device in data[runtime]:
+                  if device.get("isAvailable") and device["name"].startswith("iPhone"):
+                      print(device["udid"])
+                      sys.exit(0)
+          sys.exit(1)
+          ')
+          echo "Using simulator: $UDID"
+
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+          APP="build/Build/Products/Debug-iphonesimulator/LoneEcho.app"
+          test -d "$APP"
+
+          xcrun simctl install "$UDID" "$APP"
+          LAUNCH=$(xcrun simctl launch "$UDID" com.loneecho.app)
+          echo "$LAUNCH"
+
+          PID=$(echo "$LAUNCH" | sed -E 's/.*: *([0-9]+).*/\1/')
+          sleep 8
+
+          if ! ps -p "$PID" > /dev/null 2>&1; then
+            echo "::error::LoneEcho exited right after launch"
+            xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "LoneEcho"' | tail -80 || true
+            exit 1
+          fi
+
+          xcrun simctl io "$UDID" screenshot simulator.png
+
+      - name: Upload device app (unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: LoneEcho-device-unsigned
+          path: ios/LoneEcho/build/Build/Products/Release-iphoneos/LoneEcho.app
+          if-no-files-found: error
+
+      - name: Upload simulator screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-screenshot
+          path: ios/LoneEcho/simulator.png
+          if-no-files-found: warn

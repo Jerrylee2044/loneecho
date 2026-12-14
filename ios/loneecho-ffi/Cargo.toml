@@ -1,0 +1,22 @@
+[package]
+name = "loneecho-ffi"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+
+# Standalone workspace: keeps iOS builds from resolving the desktop (GPUI) dependency graph.
+[workspace]
+
+[lib]
+crate-type = ["staticlib", "cdylib"]
+
+[dependencies]
+sodam-core = { path = "../../crates/sodam-core" }
+libresoda = { git = "https://github.com/sodahub-org/libresoda.git", rev = "c057371" }
+uniffi = { version = "0.28", features = ["cli"] }
+thiserror = "1"
+anyhow = "1"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"

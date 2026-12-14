@@ -17,9 +17,7 @@ settings:
     LIBRARY_SEARCH_PATHS:
       - "$(inherited)"
       - "$(PROJECT_DIR)/../loneecho-ffi/target/$(CARGO_TARGET)/$(CARGO_CONFIG)"
-    SWIFT_INCLUDE_PATHS:
-      - "$(inherited)"
-      - "$(PROJECT_DIR)/LoneEcho/Generated"
+    SWIFT_OBJC_BRIDGING_HEADER: LoneEcho/Generated/loneechoFFI.h
     OTHER_LDFLAGS:
       - "$(inherited)"
       - "-lloneecho_ffi"

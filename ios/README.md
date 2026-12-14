@@ -56,6 +56,9 @@ LoneEcho 的 iOS 移植：SwiftUI 界面 + 复用 `sodam-core`（Rust），支�
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen)：`brew install xcodegen`
 - Apple Developer 账号（CarPlay 需要单独申请 entitlement）
 
+> 工程通过 `SWIFT_OBJC_BRIDGING_HEADER` 引入 `Generated/loneechoFFI.h`。
+> UniFFI 的 Swift 绑定同时支持 module map 与桥接头两种方式；桥接头在 XcodeGen 工程里更稳。
+
 ## 构建步骤
 
 1. **编译 Rust 静态库并生成 Swift 绑定**

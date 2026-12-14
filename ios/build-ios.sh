@@ -28,11 +28,13 @@ case "$MODE" in
         RELEASE_FLAG="--release"
         ;;
     simulator)
-        # 模拟器产物必须与运行它的宿主机架构一致（Apple Silicon vs Intel）。
+        # 模拟器只能跑在与宿主机同架构的模拟器里；Rust 已移除 x86_64-apple-ios-sim，
+        # 所以模拟器构建需要 Apple Silicon Mac。
         if [ "$(uname -m)" = "arm64" ]; then
             TARGET="aarch64-apple-ios-sim"
         else
-            TARGET="x86_64-apple-ios-sim"
+            echo "Simulator builds require an Apple Silicon Mac (Rust no longer ships x86_64-apple-ios-sim)."
+            exit 1
         fi
         ;;
     *)

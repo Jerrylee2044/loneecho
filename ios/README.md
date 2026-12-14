@@ -92,22 +92,19 @@ LoneEcho 的 iOS 移植：SwiftUI 界面 + 复用 `sodam-core`（Rust），支�
 
 ## 无 Mac 构建（GitHub Actions）
 
-没有 macOS 时，仓库内置的 `.github/workflows/ios.yml` 会在一台 `macos-15-intel` runner 上完成全部构建：
+没有 macOS 时，仓库内置的 `.github/workflows/ios.yml` 用两个 job 完成构建：
 
-- 安装 Rust 的 `aarch64-apple-ios` / `aarch64-apple-ios-sim` 目标
-- 执行 `ios/build-ios.sh release`（真机）与 `ios/build-ios.sh simulator`（模拟器）
-- `xcodegen generate` 生成工程
-- 分别构建 Release（真机，未签名）与 Debug（模拟器）
-- 启动模拟器、安装并冷启动 App，存活检查通过后截图
-- 上传产物：`LoneEcho-device-unsigned`（`LoneEcho.app`）、`ios-simulator-screenshot`
-
-触发方式：push 到 `main` 且改动 `ios/**`、相关 PR，或在 Actions 页面手动 `Run workflow`。
+- **`device`（`macos-15-intel`）**：安装 Rust `aarch64-apple-ios`，`ios/build-ios.sh release`，`xcodegen generate`，构建 Release 未签名 `.app` 并上传 `LoneEcho-device-unsigned`
+- **`simulator`（`macos-15`，Apple Silicon）**：`ios/build-ios.sh simulator`，构建 Debug 模拟器 `.app`，启动模拟器安装并冷启动 App，存活检查通过后截图并上传 `ios-simulator-screenshot`
 
 说明：
 
+- 真机目标 `aarch64-apple-ios` 可在 Intel Mac 上交叉编译，所以主构建放在容量更稳定的 Intel runner
+- 模拟器需要宿主机同架构的 Rust 目标（Rust 已移除 `x86_64-apple-ios-sim`），只能在 Apple Silicon runner 上构建；该 job 设为 `continue-on-error`，macOS arm64 容量不足时不阻塞真机产物
+- 模拟器 job 仅在 `arm64` 宿主机上执行；`ios/build-ios.sh simulator` 在 Intel Mac 上会明确报错提示
 - 产物是**未签名** `.app`，不能直接装到 iPhone；真机安装仍需签名（免费 Apple ID 需在 Mac 上的 Xcode 操作，CI 签名需加入 Apple Developer Program 并把证书放进 Secrets）
 - 公开仓库的 macOS runner 免费；私有仓库按 10 倍分钟数计费
-- Rust 依赖通过 `Cargo.lock` 缓存，二次构建会快很多
+- Rust 依赖通过 `Cargo.toml` + `Cargo.lock` 缓存，二次构建会快很多
 
 ## CarPlay
 

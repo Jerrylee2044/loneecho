@@ -23,9 +23,10 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  build:
-    name: Build iOS (device + simulator)
-    # Intel 池子的排队情况通常好于 macOS arm64；真机库跨架构构建不受影响。
+  # 真机目标 aarch64-apple-ios 可在任意 macOS 架构上交叉编译。
+  # Intel runner 的容量池比 macOS arm64 稳定得多，因此主构建放这里。
+  device:
+    name: Build device .app (unsigned)
     runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
@@ -33,7 +34,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios-sim
+          targets: aarch64-apple-ios
 
       - name: Cache cargo
         uses: actions/cache@v4
@@ -42,15 +43,12 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ios/loneecho-ffi/target
-          key: ${{ runner.os }}-${{ runner.arch }}-cargo-ios-v3-${{ hashFiles('ios/loneecho-ffi/Cargo.toml', 'ios/loneecho-ffi/Cargo.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-ios-v4-${{ hashFiles('ios/loneecho-ffi/Cargo.toml', 'ios/loneecho-ffi/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-cargo-ios-v3-
+            ${{ runner.os }}-${{ runner.arch }}-cargo-ios-v4-
 
       - name: Build Rust FFI (device, release)
         run: bash ./ios/build-ios.sh release
-
-      - name: Build Rust FFI (simulator, debug)
-        run: bash ./ios/build-ios.sh simulator
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -72,15 +70,52 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             build
 
+      - name: Upload device app (unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: LoneEcho-device-unsigned
+          path: ios/LoneEcho/build/Build/Products/Release-iphoneos/LoneEcho.app
+          if-no-files-found: error
+
+  # 模拟器只能跑在与宿主机同架构的模拟器里，而 Rust 已移除 x86_64-apple-ios-sim，
+  # 所以模拟器构建/冒烟测试必须在 Apple Silicon runner 上做。
+  # macOS arm64 hosted runner 容量紧张，失败不阻塞真机产物。
+  simulator:
+    name: Build & smoke-run on simulator
+    runs-on: macos-15
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ios/loneecho-ffi/target
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-ios-v4-${{ hashFiles('ios/loneecho-ffi/Cargo.toml', 'ios/loneecho-ffi/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-cargo-ios-v4-
+
+      - name: Build Rust FFI (simulator, debug)
+        run: bash ./ios/build-ios.sh simulator
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios/LoneEcho
+        run: xcodegen generate
+
       - name: Build simulator .app
         working-directory: ios/LoneEcho
         run: |
-          ARCH="$(uname -m)"
-          if [ "$ARCH" = "arm64" ]; then
-            SIM_TARGET=aarch64-apple-ios-sim
-          else
-            SIM_TARGET=x86_64-apple-ios-sim
-          fi
           xcodebuild \
             -project LoneEcho.xcodeproj \
             -scheme LoneEcho \
@@ -88,8 +123,8 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
-            CARGO_TARGET="$SIM_TARGET" \
-            ARCHS="$ARCH" \
+            CARGO_TARGET=aarch64-apple-ios-sim \
+            ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=YES \
             build
 
@@ -130,13 +165,6 @@ jobs:
           fi
 
           xcrun simctl io "$UDID" screenshot simulator.png
-
-      - name: Upload device app (unsigned)
-        uses: actions/upload-artifact@v4
-        with:
-          name: LoneEcho-device-unsigned
-          path: ios/LoneEcho/build/Build/Products/Release-iphoneos/LoneEcho.app
-          if-no-files-found: error
 
       - name: Upload simulator screenshot
         if: always()

@@ -46,10 +46,10 @@ jobs:
             ${{ runner.os }}-cargo-ios-
 
       - name: Build Rust FFI (device, release)
-        run: ./ios/build-ios.sh release
+        run: bash ./ios/build-ios.sh release
 
       - name: Build Rust FFI (simulator, debug)
-        run: ./ios/build-ios.sh simulator
+        run: bash ./ios/build-ios.sh simulator
 
       - name: Install XcodeGen
         run: brew install xcodegen

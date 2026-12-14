@@ -54,6 +54,10 @@ if [ ! -f "$LIB_PATH" ]; then
     exit 1
 fi
 
+# 清掉旧缓存可能残留的动态库，保证 Xcode 链接的是静态库。
+rm -f "$FFI_DIR/target/$TARGET/$CONFIG/libloneecho_ffi.dylib" \
+      "$FFI_DIR/target/$TARGET/$CONFIG/libloneecho_ffi.so"
+
 echo "==> Generating Swift bindings into $OUT_DIR"
 mkdir -p "$OUT_DIR"
 cargo run --locked --bin uniffi-bindgen -- \

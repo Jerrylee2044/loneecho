@@ -8,7 +8,8 @@ license = "AGPL-3.0-or-later"
 [workspace]
 
 [lib]
-crate-type = ["staticlib", "cdylib"]
+# 只产出静态库：避免链接器在 -lloneecho_ffi 时优先选中同名 .dylib。
+crate-type = ["staticlib"]
 
 [dependencies]
 sodam-core = { path = "../../crates/sodam-core" }

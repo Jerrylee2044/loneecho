@@ -41,9 +41,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ios/loneecho-ffi/target
-          key: ${{ runner.os }}-cargo-ios-${{ hashFiles('ios/loneecho-ffi/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-ios-v2-${{ hashFiles('ios/loneecho-ffi/Cargo.toml', 'ios/loneecho-ffi/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-ios-
+            ${{ runner.os }}-cargo-ios-v2-
 
       - name: Build Rust FFI (device, release)
         run: bash ./ios/build-ios.sh release
@@ -82,6 +82,8 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CARGO_TARGET=aarch64-apple-ios-sim \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=YES \
             build
 
       - name: Smoke run on simulator

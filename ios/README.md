@@ -92,7 +92,7 @@ LoneEcho 的 iOS 移植：SwiftUI 界面 + 复用 `sodam-core`（Rust），支�
 
 ## 无 Mac 构建（GitHub Actions）
 
-没有 macOS 时，仓库内置的 `.github/workflows/ios.yml` 会在一台 `macos-15` runner 上完成全部构建：
+没有 macOS 时，仓库内置的 `.github/workflows/ios.yml` 会在一台 `macos-15-intel` runner 上完成全部构建：
 
 - 安装 Rust 的 `aarch64-apple-ios` / `aarch64-apple-ios-sim` 目标
 - 执行 `ios/build-ios.sh release`（真机）与 `ios/build-ios.sh simulator`（模拟器）

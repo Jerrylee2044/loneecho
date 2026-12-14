@@ -25,14 +25,15 @@ env:
 jobs:
   build:
     name: Build iOS (device + simulator)
-    runs-on: macos-15
+    # Intel 池子的排队情况通常好于 macOS arm64；真机库跨架构构建不受影响。
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios-sim
 
       - name: Cache cargo
         uses: actions/cache@v4
@@ -41,9 +42,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ios/loneecho-ffi/target
-          key: ${{ runner.os }}-cargo-ios-v2-${{ hashFiles('ios/loneecho-ffi/Cargo.toml', 'ios/loneecho-ffi/Cargo.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-ios-v3-${{ hashFiles('ios/loneecho-ffi/Cargo.toml', 'ios/loneecho-ffi/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-ios-v2-
+            ${{ runner.os }}-${{ runner.arch }}-cargo-ios-v3-
 
       - name: Build Rust FFI (device, release)
         run: bash ./ios/build-ios.sh release
@@ -74,6 +75,12 @@ jobs:
       - name: Build simulator .app
         working-directory: ios/LoneEcho
         run: |
+          ARCH="$(uname -m)"
+          if [ "$ARCH" = "arm64" ]; then
+            SIM_TARGET=aarch64-apple-ios-sim
+          else
+            SIM_TARGET=x86_64-apple-ios-sim
+          fi
           xcodebuild \
             -project LoneEcho.xcodeproj \
             -scheme LoneEcho \
@@ -81,8 +88,8 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
-            CARGO_TARGET=aarch64-apple-ios-sim \
-            ARCHS=arm64 \
+            CARGO_TARGET="$SIM_TARGET" \
+            ARCHS="$ARCH" \
             ONLY_ACTIVE_ARCH=YES \
             build
 
